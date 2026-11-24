@@ -1,0 +1,65 @@
+{
+  "type": "record",
+  "name": "JobEvent",
+  "namespace": "io.atleon.demo.avro",
+  "doc": "An event in the lifecycle of a job owned by an employer.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      }
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "JobEventType",
+        "symbols": [
+          "OPENED",
+          "FILLED",
+          "CLOSED"
+        ]
+      }
+    },
+    {
+      "name": "job",
+      "type": {
+        "type": "record",
+        "name": "Job",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "employer",
+            "type": {
+              "type": "record",
+              "name": "Employer",
+              "fields": [
+                {
+                  "name": "id",
+                  "type": "string"
+                },
+                {
+                  "name": "name",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

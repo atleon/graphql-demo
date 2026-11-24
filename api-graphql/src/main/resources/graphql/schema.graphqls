@@ -1,0 +1,39 @@
+type Query {
+    """Employers used by the demo event generator."""
+    employers: [Employer!]!
+}
+
+type Subscription {
+    """Each operation creates its own Kafka consumer and reads every partition from a timestamp."""
+    jobEvents(input: JobEventsInput!): JobEvent!
+}
+
+input JobEventsInput {
+    """ISO-8601 timestamp. Defaults to now when omitted or null. Uses millisecond precision."""
+    consumeFromTimestamp: String
+}
+
+type Employer {
+    id: ID!
+    name: String!
+}
+
+type Job {
+    id: ID!
+    title: String!
+    employer: Employer!
+}
+
+enum JobEventType {
+    OPENED
+    FILLED
+    CLOSED
+}
+
+type JobEvent {
+    eventId: ID!
+    """UTC timestamp formatted as ISO-8601."""
+    occurredAt: String!
+    type: JobEventType!
+    job: Job!
+}
