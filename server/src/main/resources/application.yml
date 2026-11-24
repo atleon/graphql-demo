@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: graphql-demo # Added for identifying information in logs
+  graphql:
+    schema:
+      locations: classpath*:graphql/**/
+    websocket:
+      path: /graphql
+    graphiql:
+      enabled: true
+      path: /graphiql # Made explicit for clarity
+
+kafka:
+  partitions: 3
+  topic: job-events
+
+stream:
+  job.event.generation:
+    interval: 2s
