@@ -59,14 +59,14 @@ public class JobEventsService {
         ConsumerListener consumerListener = Optional.ofNullable(input.getConsumeFromTimestamp())
                 .map(it -> ConsumerListener.seekToTimestampOnce(Instant.parse(it)))
                 .orElseGet(ConsumerListener::seekToEndOnce);
-        return receive("dedicated-" + UUID.randomUUID(), consumerListener).map(it -> toGraphQl(it.value()));
+        return receive("dedicated", consumerListener).map(it -> toGraphQl(it.value()));
     }
 
-    private Flux<ConsumerRecord<String, JobEvent>> receive(String clientId, ConsumerListener consumerListener) {
+    private Flux<ConsumerRecord<String, JobEvent>> receive(String clientIdPrefix, ConsumerListener consumerListener) {
         // Create subscription-specific reception options
         KafkaReceiverOptions<String, JobEvent> receiverOptions = KafkaReceiverOptions.<String, JobEvent>newBuilder()
                 .consumerProperties(kafkaProperties)
-                .consumerProperty(ConsumerConfig.CLIENT_ID_CONFIG, clientId)
+                .consumerProperty(ConsumerConfig.CLIENT_ID_CONFIG, clientIdPrefix + "-" + UUID.randomUUID())
                 .consumerProperty(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class)
                 .consumerProperty(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, KafkaAvroDeserializer.class)
                 .consumerProperty(KafkaAvroDeserializerConfig.SPECIFIC_AVRO_READER_CONFIG, true)
