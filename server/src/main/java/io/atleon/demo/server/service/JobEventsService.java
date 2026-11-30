@@ -42,7 +42,7 @@ public class JobEventsService {
         this.sharedJobEvents = Flux.defer(() -> receive("shared", ConsumerListener.seekToBeginningOnce()))
                 .replay(1_000, Duration.ofHours(1))
                 .refCount(1, Duration.ofMinutes(1))
-                .onBackpressureError(); // Any subscriber that cannot keep up gets an error
+                .onBackpressureBuffer(16); // Any subscriber that cannot keep up gets an error
     }
 
     public Flux<io.atleon.demo.graphql.api.JobEvent> getShared(JobEventsInput input) {
