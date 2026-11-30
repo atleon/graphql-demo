@@ -51,7 +51,7 @@ public class JobEventsService {
                 .orElseGet(Instant::now)
                 .toEpochMilli();
         return sharedJobEvents
-                .skipUntil(it -> it.timestamp() >= consumeFromTimestamp)
+                .filter(it -> it.timestamp() >= consumeFromTimestamp)
                 .map(it -> toGraphQl(it.value()));
     }
 
