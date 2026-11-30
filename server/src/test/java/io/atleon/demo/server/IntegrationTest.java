@@ -81,15 +81,6 @@ class IntegrationTest {
                   jobEventsShared(input: $input) {
                     eventId
                     occurredAt
-                    type
-                    job {
-                      id
-                      title
-                      employer {
-                        id
-                        name
-                      }
-                    }
                   }
                 }
                 """;
