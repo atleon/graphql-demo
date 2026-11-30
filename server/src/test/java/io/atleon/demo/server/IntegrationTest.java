@@ -222,10 +222,8 @@ class IntegrationTest {
         await().atMost(TIMEOUT).untilAsserted(() -> assertEquals(expectedCount, countMBeans(subscriptionConsumers)));
     }
 
-    private static int countMBeans(ObjectName subscriptionConsumers) {
-        return ManagementFactory.getPlatformMBeanServer()
-                .queryNames(subscriptionConsumers, null)
-                .size();
+    private static int countMBeans(ObjectName name) {
+        return ManagementFactory.getPlatformMBeanServer().queryNames(name, null).size();
     }
 
     public static class Initializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
