@@ -89,11 +89,11 @@ public class JobEventsService {
                 toGraphQl(event.getJob()));
     }
 
-    private static io.atleon.demo.graphql.api.Employer toGraphQl(Employer employer) {
-        return new io.atleon.demo.graphql.api.Employer(employer.getId(), employer.getName());
-    }
-
     private static io.atleon.demo.graphql.api.Job toGraphQl(Job job) {
         return new io.atleon.demo.graphql.api.Job(job.getId(), job.getTitle(), toGraphQl(job.getEmployer()));
+    }
+
+    private static io.atleon.demo.graphql.api.Employer toGraphQl(Employer employer) {
+        return new io.atleon.demo.graphql.api.Employer(employer.getId(), employer.getName());
     }
 }
