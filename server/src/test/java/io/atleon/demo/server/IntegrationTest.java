@@ -66,19 +66,66 @@ class IntegrationTest {
     }
 
     @Test
-    public void jobEventsSubscription_givenEventProduced_expectsReceivedEvent() throws Exception {
+    public void jobEventsSharedSubscription_givenEventProduced_expectsSharedEvent() throws Exception {
         var producerRecord = DemoData.jobEventProducerRecord(topic, 0);
         var recordMetadata = kafkaSender
                 .send(KafkaSenderRecord.create(producerRecord, null))
                 .mapNotNull(it -> it.recordMetadata().orElseThrow())
                 .block(TIMEOUT);
         var recordInstant = Instant.ofEpochMilli(recordMetadata.timestamp());
-        assertSubscriptionConsumerCount(0);
+        assertSubscriptionConsumerCount("shared", 0);
 
         try (var socket = newGraphQLWebSocket()) {
             var query = """
                 subscription JobEvents($input: JobEventsInput!) {
-                  jobEvents(input: $input) {
+                  jobEventsShared(input: $input) {
+                    eventId
+                    occurredAt
+                    type
+                    job {
+                      id
+                      title
+                      employer {
+                        id
+                        name
+                      }
+                    }
+                  }
+                }
+                """;
+
+            socket.subscribe("jobs-1", query, Map.of("consumeFromTimestamp", recordInstant.toString()));
+            var message1 = socket.receiveNextMessageAsJsonNode();
+            assertEquals("next", message1.path("type").asText());
+            assertEquals("jobs-1", message1.path("id").asText());
+            assertFalse(message1.path("payload").has("errors"));
+
+            socket.subscribe("jobs-2", query, Map.of("consumeFromTimestamp", recordInstant.toString()));
+            var message2 = socket.receiveNextMessageAsJsonNode();
+            assertEquals("next", message2.path("type").asText());
+            assertEquals("jobs-2", message2.path("id").asText());
+            assertFalse(message2.path("payload").has("errors"));
+
+            socket.complete("jobs-1");
+            socket.complete("jobs-2");
+            assertSubscriptionConsumerCount("shared", 1);
+        }
+    }
+
+    @Test
+    public void jobEventsDedicatedSubscription_givenEventProduced_expectsDedicatedEvent() throws Exception {
+        var producerRecord = DemoData.jobEventProducerRecord(topic, 0);
+        var recordMetadata = kafkaSender
+                .send(KafkaSenderRecord.create(producerRecord, null))
+                .mapNotNull(it -> it.recordMetadata().orElseThrow())
+                .block(TIMEOUT);
+        var recordInstant = Instant.ofEpochMilli(recordMetadata.timestamp());
+        assertSubscriptionConsumerCount("dedicated", 0);
+
+        try (var socket = newGraphQLWebSocket()) {
+            var query = """
+                subscription JobEvents($input: JobEventsInput!) {
+                  jobEventsDedicated(input: $input) {
                     eventId
                     occurredAt
                     type
@@ -94,14 +141,14 @@ class IntegrationTest {
                 }
                 """;
             socket.subscribe("jobs", query, Map.of("consumeFromTimestamp", recordInstant.toString()));
-            assertSubscriptionConsumerCount(1);
+            assertSubscriptionConsumerCount("dedicated", 1);
 
             var message = socket.receiveNextMessageAsJsonNode();
             assertEquals("next", message.path("type").asText());
             assertEquals("jobs", message.path("id").asText());
             assertFalse(message.path("payload").has("errors"));
 
-            var jobEvent = message.at("/payload/data/jobEvents");
+            var jobEvent = message.at("/payload/data/jobEventsDedicated");
             assertEquals(
                     producerRecord.value().getEventId(),
                     jobEvent.path("eventId").asText());
@@ -125,7 +172,7 @@ class IntegrationTest {
                     jobEvent.at("/job/employer/name").asText());
 
             socket.complete("jobs");
-            assertSubscriptionConsumerCount(0);
+            assertSubscriptionConsumerCount("dedicated", 0);
         }
     }
 
@@ -170,8 +217,8 @@ class IntegrationTest {
         return new GraphQLWebSocket("ws://localhost:" + applicationPort + "/graphql");
     }
 
-    private static void assertSubscriptionConsumerCount(int expectedCount) throws Exception {
-        var subscriptionConsumers = new ObjectName("kafka.consumer:type=app-info,id=subscription-*");
+    private static void assertSubscriptionConsumerCount(String clientIdPrefix, int expectedCount) throws Exception {
+        var subscriptionConsumers = new ObjectName("kafka.consumer:type=app-info,id=" + clientIdPrefix + "*");
         await().atMost(TIMEOUT).untilAsserted(() -> assertEquals(expectedCount, countMBeans(subscriptionConsumers)));
     }
 

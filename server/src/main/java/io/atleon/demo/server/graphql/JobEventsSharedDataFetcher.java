@@ -11,20 +11,20 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 @Component
-public class JobEventsDataFetcher implements DataFetcher<Publisher<JobEvent>> {
+public class JobEventsSharedDataFetcher implements DataFetcher<Publisher<JobEvent>> {
 
     private final JobEventsService service;
 
-    public JobEventsDataFetcher(JobEventsService service) {
+    public JobEventsSharedDataFetcher(JobEventsService service) {
         this.service = service;
     }
 
     @Override
     public Publisher<JobEvent> get(DataFetchingEnvironment environment) {
-        Map<String, String> rawInput = environment.getArgument("input");
+        Map<String, Object> rawInput = environment.getArgument("input");
         JobEventsInput input = JobEventsInput.builder()
-                .setConsumeFromTimestamp(rawInput.get("consumeFromTimestamp"))
+                .setConsumeFromTimestamp((String) rawInput.get("consumeFromTimestamp"))
                 .build();
-        return service.get(input);
+        return service.getShared(input);
     }
 }

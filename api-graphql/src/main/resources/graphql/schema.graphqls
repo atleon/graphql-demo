@@ -4,12 +4,16 @@ type Query {
 }
 
 type Subscription {
-    """Each operation creates its own Kafka consumer and reads every partition from a timestamp."""
-    jobEvents(input: JobEventsInput!): JobEvent!
+    """Each operation uses shared (application-wide) consumer, with in-memory retention."""
+    jobEventsShared(input: JobEventsInput!): JobEvent!
+    """Each operation uses its own consumer, with partition retention"""
+    jobEventsDedicated(input: JobEventsInput!): JobEvent!
 }
 
 input JobEventsInput {
-    """ISO-8601 timestamp. Defaults to now when omitted or null. Uses millisecond precision."""
+    """
+    ISO-8601 timestamp with millisecond precision. When omitted or null, starts at the end.
+    """
     consumeFromTimestamp: String
 }
 

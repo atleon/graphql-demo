@@ -11,12 +11,14 @@ import io.atleon.kafka.KafkaReceiverOptions;
 import io.confluent.kafka.serializers.KafkaAvroDeserializer;
 import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -31,19 +33,36 @@ public class JobEventsService {
 
     private final String topic;
 
+    private final Flux<ConsumerRecord<String, JobEvent>> sharedJobEvents;
+
     public JobEventsService(
             @Qualifier("kafkaProperties") Map<String, Object> kafkaProperties, @Value("${kafka.topic}") String topic) {
         this.kafkaProperties = kafkaProperties;
         this.topic = topic;
+        this.sharedJobEvents = Flux.defer(() -> receive("shared", ConsumerListener.seekToBeginningOnce()))
+                .replay(1_000, Duration.ofHours(1))
+                .refCount(1, Duration.ofMinutes(1))
+                .onBackpressureError(); // Any subscriber that cannot keep up gets an error
     }
 
-    public Flux<io.atleon.demo.graphql.api.JobEvent> get(JobEventsInput input) {
-        // Create client ID and (optionally) time-based seeking listener for this subscription
-        String clientId = "subscription-" + UUID.randomUUID();
+    public Flux<io.atleon.demo.graphql.api.JobEvent> getShared(JobEventsInput input) {
+        long consumeFromTimestamp = Optional.ofNullable(input.getConsumeFromTimestamp())
+                .map(Instant::parse)
+                .orElseGet(Instant::now)
+                .toEpochMilli();
+        return sharedJobEvents
+                .skipUntil(it -> it.timestamp() >= consumeFromTimestamp)
+                .map(it -> toGraphQl(it.value()));
+    }
+
+    public Flux<io.atleon.demo.graphql.api.JobEvent> getDedicated(JobEventsInput input) {
         ConsumerListener consumerListener = Optional.ofNullable(input.getConsumeFromTimestamp())
                 .map(it -> ConsumerListener.seekToTimestampOnce(Instant.parse(it)))
                 .orElseGet(ConsumerListener::seekToEndOnce);
+        return receive("dedicated-" + UUID.randomUUID(), consumerListener).map(it -> toGraphQl(it.value()));
+    }
 
+    private Flux<ConsumerRecord<String, JobEvent>> receive(String clientId, ConsumerListener consumerListener) {
         // Create subscription-specific reception options
         KafkaReceiverOptions<String, JobEvent> receiverOptions = KafkaReceiverOptions.<String, JobEvent>newBuilder()
                 .consumerProperties(kafkaProperties)
@@ -59,8 +78,7 @@ public class JobEventsService {
         // Receive from all partitions with auto-acknowledgement, mapped to GraphQL schema
         return KafkaReceiver.create(receiverOptions)
                 .receiveAutoAckWithoutBalance(List.of(topic))
-                .concatMap(Function.identity())
-                .map(it -> toGraphQl(it.value()));
+                .concatMap(Function.identity());
     }
 
     private static io.atleon.demo.graphql.api.JobEvent toGraphQl(JobEvent event) {

@@ -14,9 +14,8 @@ import java.util.Map;
 public class KafkaConfiguration {
 
     @Bean
-    public EmbeddedKafkaBroker embeddedKafkaBroker(
-            @Value("${kafka.partitions}") int partitions, @Value("${kafka.topic}") String topic) {
-        return new EmbeddedKafkaKraftBroker(1, partitions, topic);
+    public EmbeddedKafkaBroker embeddedKafkaBroker(@Value("${kafka.topic}") String topic) {
+        return new EmbeddedKafkaKraftBroker(1, 1, topic);
     }
 
     @Bean
