@@ -85,7 +85,7 @@ final class GraphQLWebSocket implements AutoCloseable, WebSocket.Listener {
             this.webSocket = socketBuilderSupplier
                     .get()
                     .buildAsync(URI.create(uri), this)
-                    .get(TIMEOUT.multipliedBy(2).toNanos(), TimeUnit.NANOSECONDS);
+                    .get(TIMEOUT.toNanos(), TimeUnit.NANOSECONDS);
         }
 
         public void send(Map<String, Object> message) throws Exception {
@@ -94,7 +94,7 @@ final class GraphQLWebSocket implements AutoCloseable, WebSocket.Listener {
         }
 
         public JsonNode receiveNextMessageAsJsonNode() throws Exception {
-            JsonNode result = messages.poll(TIMEOUT.multipliedBy(4).toNanos(), TimeUnit.NANOSECONDS);
+            JsonNode result = messages.poll(TIMEOUT.toNanos(), TimeUnit.NANOSECONDS);
             if (result == null) {
                 throw new NoSuchElementException("Failed to get next message");
             }
