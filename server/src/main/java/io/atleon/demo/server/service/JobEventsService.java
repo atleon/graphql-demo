@@ -36,30 +36,39 @@ public class JobEventsService {
     private final Flux<ConsumerRecord<String, JobEvent>> sharedJobEvents;
 
     public JobEventsService(
-            @Qualifier("kafkaProperties") Map<String, Object> kafkaProperties, @Value("${kafka.topic}") String topic) {
+            @Qualifier("kafkaProperties") Map<String, Object> kafkaProperties,
+            @Value("${kafka.topic}") String topic,
+            @Value("${job.events.shared.retention:PT1H}") Retention sharedRetention) {
         this.kafkaProperties = kafkaProperties;
         this.topic = topic;
-        this.sharedJobEvents = Flux.defer(() -> receive("shared", ConsumerListener.seekToBeginningOnce()))
-                .replay(1_000, Duration.ofHours(1))
+        this.sharedJobEvents = Flux.defer(() -> receiveFrom("shared", sharedRetention.duration()))
+                .replay(sharedRetention.capacity(), sharedRetention.duration())
                 .refCount(1, Duration.ofMinutes(1))
-                .onBackpressureBuffer(1_000 + 16); // Any subscriber that cannot keep up is errored
+                .onBackpressureBuffer(sharedRetention.capacityPlus(1)); // Slow subscribers error
     }
 
     public Flux<io.atleon.demo.graphql.api.JobEvent> getShared(JobEventsInput input) {
+        Instant now = Instant.now();
         long consumeFromTimestamp = Optional.ofNullable(input.getConsumeFromTimestamp())
                 .map(Instant::parse)
-                .orElseGet(Instant::now)
+                .filter(now::isAfter)
+                .orElse(now)
                 .toEpochMilli();
         return sharedJobEvents
                 .filter(it -> it.timestamp() >= consumeFromTimestamp)
-                .map(it -> toGraphQl(it.value()));
+                .map(it -> toGraphQL(it.value()));
     }
 
     public Flux<io.atleon.demo.graphql.api.JobEvent> getDedicated(JobEventsInput input) {
         ConsumerListener consumerListener = Optional.ofNullable(input.getConsumeFromTimestamp())
                 .map(it -> ConsumerListener.seekToTimestampOnce(Instant.parse(it)))
                 .orElseGet(ConsumerListener::seekToEndOnce);
-        return receive("dedicated", consumerListener).map(it -> toGraphQl(it.value()));
+        return receive("dedicated", consumerListener).map(it -> toGraphQL(it.value()));
+    }
+
+    private Flux<ConsumerRecord<String, JobEvent>> receiveFrom(String clientIdPrefix, Duration rewind) {
+        Instant consumeFromTimestamp = Instant.now().minus(rewind);
+        return receive(clientIdPrefix, ConsumerListener.seekToTimestampOnce(consumeFromTimestamp));
     }
 
     private Flux<ConsumerRecord<String, JobEvent>> receive(String clientIdPrefix, ConsumerListener consumerListener) {
@@ -81,19 +90,19 @@ public class JobEventsService {
                 .concatMap(Function.identity());
     }
 
-    private static io.atleon.demo.graphql.api.JobEvent toGraphQl(JobEvent event) {
+    private static io.atleon.demo.graphql.api.JobEvent toGraphQL(JobEvent event) {
         return new io.atleon.demo.graphql.api.JobEvent(
                 event.getEventId(),
                 event.getOccurredAt().toString(),
                 JobEventType.valueOf(event.getType().name()),
-                toGraphQl(event.getJob()));
+                toGraphQL(event.getJob()));
     }
 
-    private static io.atleon.demo.graphql.api.Job toGraphQl(Job job) {
-        return new io.atleon.demo.graphql.api.Job(job.getId(), job.getTitle(), toGraphQl(job.getEmployer()));
+    private static io.atleon.demo.graphql.api.Job toGraphQL(Job job) {
+        return new io.atleon.demo.graphql.api.Job(job.getId(), job.getTitle(), toGraphQL(job.getEmployer()));
     }
 
-    private static io.atleon.demo.graphql.api.Employer toGraphQl(Employer employer) {
+    private static io.atleon.demo.graphql.api.Employer toGraphQL(Employer employer) {
         return new io.atleon.demo.graphql.api.Employer(employer.getId(), employer.getName());
     }
 }
