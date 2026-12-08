@@ -67,7 +67,7 @@ class IntegrationTest {
 
     @Test
     public void jobEventsSharedSubscription_givenEventProduced_expectsSharedEvent() throws Exception {
-        var producerRecord = DemoData.jobEventProducerRecord(topic, 0);
+        var producerRecord = DemoData.jobEventProducerRecord(0, topic);
         var recordMetadata = kafkaSender
                 .send(KafkaSenderRecord.create(producerRecord, null))
                 .mapNotNull(it -> it.recordMetadata().orElseThrow())
@@ -105,7 +105,7 @@ class IntegrationTest {
 
     @Test
     public void jobEventsDedicatedSubscription_givenEventProduced_expectsDedicatedEvent() throws Exception {
-        var producerRecord = DemoData.jobEventProducerRecord(topic, 0);
+        var producerRecord = DemoData.jobEventProducerRecord(0, topic);
         var recordMetadata = kafkaSender
                 .send(KafkaSenderRecord.create(producerRecord, null))
                 .mapNotNull(it -> it.recordMetadata().orElseThrow())

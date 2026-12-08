@@ -43,7 +43,7 @@ public class JobEventGenerationStream extends SpringAloStream {
         KafkaSender<String, JobEvent> sender = buildKafkaSender();
 
         return Flux.interval(interval)
-                .map(it -> KafkaSenderRecord.create(DemoData.jobEventProducerRecord(topic, it), it))
+                .map(it -> KafkaSenderRecord.create(DemoData.jobEventProducerRecord(it, topic), it))
                 .transform(sender::send)
                 .doOnNext(it -> LOGGER.info("Sent record result: {}", it))
                 .doFinally(__ -> sender.close())

@@ -25,7 +25,7 @@ public final class DemoData {
                 .toList();
     }
 
-    public static ProducerRecord<String, JobEvent> jobEventProducerRecord(String topic, long sequence) {
+    public static ProducerRecord<String, JobEvent> jobEventProducerRecord(long sequence, String topic) {
         int jobCount = EMPLOYERS.size() * JOBS.size();
         int index = Math.toIntExact(sequence % (jobCount * 3));
         int jobIndex = index % jobCount;
